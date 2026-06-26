@@ -1,0 +1,999 @@
+<!-- 수학 치킨 크로시 로드 (Math Chicken Crossy Road) - 교육용 게임 -->
+<!-- 단일 HTML 파일. 별도 설치 없이 브라우저에서 바로 실행됩니다. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>수학 치킨 크로시 로드</title>
+
+<!-- KaTeX (수식 렌더링) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<!-- 한글 라운드 디스플레이 폰트 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --grass:#7cb342; --grass2:#689f38; --grass-edge:#558b2f;
+    --road:#3a4750; --road2:#323d45; --lane:#f4d35e;
+    --water:#35b3ef; --water2:#2aa3df; --log:#9c6b3f; --log2:#855a33;
+    --chick:#fff7df; --chick-beak:#ffb300; --chick-foot:#ff7043;
+    --ink:#1d2a32; --paper:#fffdf6; --sun:#ffc233; --go:#2fa84f; --no:#e2543a;
+    --sky:#dff3ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    color:var(--ink); background:#14202a;
+    display:flex; align-items:center; justify-content:center;
+    min-height:100%; overflow:hidden;
+  }
+  .display{font-family:"Jua",system-ui,sans-serif}
+
+  /* 무대 컨테이너 */
+  #stage{
+    position:relative; width:min(540px,100vw); height:100vh; max-height:100dvh;
+    background:linear-gradient(180deg,#1b2b36,#0f1820);
+    overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.5);
+  }
+  canvas{display:block; width:100%; height:100%; touch-action:none}
+
+  /* 상단 HUD */
+  #hud{
+    position:absolute; top:0; left:0; right:0; padding:12px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    pointer-events:none; z-index:6;
+    background:linear-gradient(180deg,rgba(13,22,29,.78),rgba(13,22,29,0));
+  }
+  .hud-pill{
+    background:rgba(255,255,255,.95); border-radius:14px; padding:6px 12px;
+    box-shadow:0 4px 0 rgba(0,0,0,.15); line-height:1;
+  }
+  .hud-pill .k{font-size:11px; color:#6b7b85; letter-spacing:.5px}
+  .hud-pill .v{font-family:"Jua"; font-size:22px; color:var(--ink)}
+  #hearts{font-size:22px; letter-spacing:2px; filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
+
+  /* 하단 방향 조작 */
+  #pad{
+    position:absolute; bottom:18px; left:0; right:0; z-index:6;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  #pad .row{display:flex; gap:8px}
+  .dbtn{
+    width:58px; height:58px; border:none; border-radius:16px;
+    background:rgba(255,255,255,.92); color:var(--ink);
+    font-size:24px; font-family:"Jua"; cursor:pointer;
+    box-shadow:0 5px 0 rgba(0,0,0,.22); user-select:none;
+    transition:transform .05s, box-shadow .05s;
+  }
+  .dbtn:active{transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.22)}
+  .dbtn.up{background:var(--sun)}
+
+  /* 공통 패널(시작/문제/게임오버/대시보드) */
+  .screen{
+    position:absolute; inset:0; z-index:10;
+    display:flex; align-items:center; justify-content:center; padding:18px;
+    background:rgba(10,17,23,.82); backdrop-filter:blur(3px);
+  }
+  .card{
+    width:100%; max-width:430px; background:var(--paper); border-radius:24px;
+    padding:22px; box-shadow:0 18px 0 rgba(0,0,0,.25), inset 0 0 0 4px #fff;
+    max-height:92%; overflow:auto;
+  }
+  .title{font-family:"Jua"; font-size:30px; text-align:center; margin:2px 0 2px; line-height:1.1}
+  .title small{display:block; font-size:14px; color:#7a8a93; font-family:inherit; margin-top:6px}
+  .sub{font-family:"Jua"; font-size:17px; margin:18px 0 8px; color:#33454f}
+
+  .seg{display:flex; flex-wrap:wrap; gap:7px}
+  .chip{
+    border:2px solid #e4e0d2; background:#fff; color:#3a4750;
+    border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer; font-weight:600;
+    transition:.12s;
+  }
+  .chip[aria-pressed="true"]{background:var(--ink); color:#fff; border-color:var(--ink)}
+  .chip.grade[aria-pressed="true"]{background:var(--go); border-color:var(--go)}
+  .chip.diff[aria-pressed="true"]{background:var(--sun); color:var(--ink); border-color:#e0a800}
+
+  #topicBox{margin-top:6px}
+  .topic-grid{display:flex; flex-wrap:wrap; gap:7px; margin-top:8px}
+  .hint{font-size:12.5px; color:#8a98a0; margin-top:8px; line-height:1.5}
+
+  .bigbtn{
+    width:100%; border:none; border-radius:18px; padding:15px; margin-top:18px;
+    font-family:"Jua"; font-size:21px; color:#fff; background:var(--go); cursor:pointer;
+    box-shadow:0 6px 0 #1f7a39; transition:transform .05s, box-shadow .05s;
+  }
+  .bigbtn:active{transform:translateY(4px); box-shadow:0 2px 0 #1f7a39}
+  .bigbtn.alt{background:#5b6b75; box-shadow:0 6px 0 #3f4d56}
+  .bigbtn.alt:active{box-shadow:0 2px 0 #3f4d56}
+  .ghost{background:none;border:none;color:#7a8a93;font-size:13px;cursor:pointer;margin-top:10px;width:100%;text-decoration:underline}
+
+  /* 문제 카드 */
+  #quizScreen .card{max-width:430px}
+  .qmeta{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#7a8a93; font-weight:700}
+  .qtopic{background:#eef4f0; color:#2f6b45; border-radius:999px; padding:4px 10px}
+  #timerWrap{height:8px; background:#eee7d4; border-radius:999px; margin:12px 0 4px; overflow:hidden}
+  #timerBar{height:100%; width:100%; background:var(--go); border-radius:999px; transition:width .1s linear}
+  .qtext{font-size:21px; text-align:center; padding:18px 6px; line-height:1.5; min-height:60px}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px}
+  .choice{
+    border:2px solid #e4e0d2; background:#fff; border-radius:14px; padding:14px 8px;
+    font-size:19px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    gap:8px; min-height:58px; transition:.1s;
+  }
+  .choice .num{font-family:"Jua"; font-size:13px; color:#9aa6ad; background:#f1efe6; border-radius:8px; padding:2px 7px}
+  .choice:active{transform:scale(.97)}
+  .choice.correct{background:#e3f6e8; border-color:var(--go); color:#1f7a39}
+  .choice.wrong{background:#fde7e2; border-color:var(--no); color:#b53a25}
+  .choice:disabled{cursor:default}
+  #feedback{text-align:center; min-height:26px; margin-top:12px; font-family:"Jua"; font-size:18px}
+  #solution{font-size:14px; color:#56646c; text-align:center; margin-top:4px; line-height:1.6}
+
+  /* 게임오버 / 결과 */
+  .stat{display:flex; justify-content:space-between; padding:10px 4px; border-bottom:1px dashed #e2ddcc; font-size:15px}
+  .stat b{font-family:"Jua"; font-size:18px}
+  .dash-row{display:flex; align-items:center; gap:10px; margin:9px 0}
+  .dash-row .name{width:120px; font-size:13px; font-weight:700; color:#3a4750; flex:none}
+  .bar{flex:1; height:14px; background:#eee7d4; border-radius:999px; overflow:hidden}
+  .bar > i{display:block; height:100%; background:var(--go); border-radius:999px}
+  .dash-row .pct{width:64px; text-align:right; font-size:12px; color:#56646c; flex:none}
+
+  .toast{position:absolute; top:64px; left:50%; transform:translateX(-50%); z-index:8;
+    background:rgba(29,42,50,.92); color:#fff; padding:8px 16px; border-radius:999px;
+    font-family:"Jua"; font-size:15px; opacity:0; transition:opacity .25s; pointer-events:none}
+  .toast.show{opacity:1}
+  .hidden{display:none!important}
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-pill"><div class="k">점수</div><div class="v" id="scoreV">0</div></div>
+    <div id="hearts" class="hud-pill" style="padding:8px 12px">♥♥♥</div>
+    <div class="hud-pill"><div class="k">최고</div><div class="v" id="bestV">0</div></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- 방향 패드 -->
+  <div id="pad" class="hidden">
+    <div class="row"><button class="dbtn up" data-dir="up">▲</button></div>
+    <div class="row">
+      <button class="dbtn" data-dir="left">◀</button>
+      <button class="dbtn" data-dir="down">▼</button>
+      <button class="dbtn" data-dir="right">▶</button>
+    </div>
+  </div>
+
+  <!-- 시작 화면 -->
+  <div id="startScreen" class="screen">
+    <div class="card">
+      <h1 class="title">🐔 수학 치킨<br>크로시 로드<small>도로를 건너 전진하며 수학 게이트를 통과하세요!</small></h1>
+
+      <div class="sub">1. 학년 선택</div>
+      <div class="seg" id="gradeSeg"></div>
+
+      <div id="topicBox">
+        <div class="sub">2. 단원 선택 <span style="font-size:12px;color:#9aa6ad;font-weight:400">(여러 개 가능)</span></div>
+        <div style="margin:2px 0 6px"><button class="chip" id="selAll" type="button">전체 선택 / 해제</button></div>
+        <div class="topic-grid" id="topicGrid"></div>
+      </div>
+
+      <div class="sub">3. 난이도 선택</div>
+      <div class="seg" id="diffSeg">
+        <button class="chip diff" data-diff="easy">쉬움 · 30초</button>
+        <button class="chip diff" data-diff="normal" aria-pressed="true">보통 · 20초</button>
+        <button class="chip diff" data-diff="hard">어려움 · 12초</button>
+      </div>
+
+      <button class="bigbtn" id="startBtn">게임 시작</button>
+      <button class="ghost" id="openDash">📊 학습 기록 보기</button>
+      <div class="hint">▲◀▼▶ 로 자유롭게 이동해 자동차·강을 피하세요. <b>5칸마다 나오는 📐수학 게이트</b>에 도달하면 문제가 출제됩니다. 멀리 갈수록 문제 난이도(Lv.1→4)·자동차 속도·획득 점수가 함께 올라가요. 자동차·물에 닿거나 하트를 모두 잃으면 게임 오버!</div>
+    </div>
+  </div>
+
+  <!-- 문제 화면 -->
+  <div id="quizScreen" class="screen hidden">
+    <div class="card">
+      <div class="qmeta"><span class="qtopic" id="qTopic">단원</span><span id="qHearts">♥♥♥</span></div>
+      <div id="timerWrap"><div id="timerBar"></div></div>
+      <div class="qtext" id="qText"></div>
+      <div class="choices" id="qChoices"></div>
+      <div id="feedback"></div>
+      <div id="solution"></div>
+    </div>
+  </div>
+
+  <!-- 게임오버 화면 -->
+  <div id="overScreen" class="screen hidden">
+    <div class="card">
+      <h1 class="title">게임 오버 🐔💥</h1>
+      <div class="stat"><span>최종 점수</span><b id="finalScore">0</b></div>
+      <div class="stat"><span>최고 기록</span><b id="finalBest">0</b></div>
+      <div class="stat"><span>푼 문제 수</span><b id="finalSolved">0</b></div>
+      <div class="stat"><span>정답률</span><b id="finalRate">0%</b></div>
+      <button class="bigbtn" id="retryBtn">다시 하기</button>
+      <button class="bigbtn alt" id="backBtn">단원 다시 선택</button>
+      <button class="ghost" id="openDash2">📊 누적 학습 기록 보기</button>
+    </div>
+  </div>
+
+  <!-- 대시보드 -->
+  <div id="dashScreen" class="screen hidden">
+    <div class="card">
+      <h1 class="title">📊 학습 기록</h1>
+      <div class="stat"><span>총 푼 문제</span><b id="dTotal">0</b></div>
+      <div class="stat"><span>전체 정답률</span><b id="dRate">0%</b></div>
+      <div class="stat"><span>평균 풀이 시간</span><b id="dTime">0s</b></div>
+      <div class="sub">단원별 정답률</div>
+      <div id="dByTopic"><div class="hint">아직 기록이 없어요. 게임을 플레이해 보세요!</div></div>
+      <button class="bigbtn alt" id="dashClose">닫기</button>
+      <button class="ghost" id="dashReset">기록 초기화</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   유틸리티
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+const ri = (a,b) => Math.floor(Math.random()*(b-a+1))+a;       // a~b 정수
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const shuffle = arr => { for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; };
+const gcd = (a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b];}return a||1;};
+const comb = (n,r)=>{ if(r<0||r>n)return 0; r=Math.min(r,n-r); let c=1; for(let i=0;i<r;i++){c=c*(n-i)/(i+1);} return Math.round(c); };
+const perm = (n,r)=>{ if(r<0||r>n)return 0; let p=1; for(let i=0;i<r;i++)p*=(n-i); return p; };
+const sgn = n => n<0 ? `(${n})` : `${n}`;   // 음수는 괄호로 표기
+/* 다항식 표기 헬퍼 (1x, +0, x--2 같은 표기 오류 방지) */
+const coLead = (a,term)=> a===1?term : a===-1?('-'+term) : (a+term);          // 선두항 a·term (a≠0)
+const midT   = (a,term)=>{ if(a===0)return''; const s=a<0?'-':'+',m=Math.abs(a); return ` ${s} ${(m===1&&term)?term:m+term}`; }; // 부호 포함 항
+const constT = c => c===0?'' : ` ${c<0?'-':'+'} ${Math.abs(c)}`;               // 부호 포함 상수항
+const facT   = r => r===0?'x' : `(x ${r<0?('+ '+(-r)):('- '+r)})`;             // 인수 (x-r)
+const nz     = (a,b)=>{ let v; do{ v=ri(a,b);}while(v===0); return v; };        // 0이 아닌 난수
+/* 난이도 레벨(lv:1~4)에 따라 수의 크기를 키워 문제 난이도를 올리는 헬퍼 */
+const lvSpan = (lv,a)=> a + Math.round(a*(Math.max(1,lv)-1)*0.7);                 // 대칭 범위 확장 폭
+const riL    = (lv,lo,hi)=> ri(lo, hi + Math.round((hi-lo)*(Math.max(1,lv)-1)*0.7)); // 상한 확장
+const nzL    = (lv,a)=>{ const m=lvSpan(lv,a); let v; do{v=ri(-m,m);}while(v===0); return v; }; // 0 제외 대칭
+const syL    = (lv,a)=>{ const m=lvSpan(lv,a); return ri(-m,m); };               // 0 포함 대칭
+
+/* 숫자형 4지선다 생성: 정답 + 그럴듯한 오답 3개 */
+function mkNum(correct, q, solution, spread){
+  spread = spread || Math.max(2, Math.ceil(Math.abs(correct)*0.35) || 3);
+  const set = new Set([correct]);
+  let guard = 0;
+  while(set.size < 4 && guard < 300){
+    const d = correct + (ri(1,spread) * (Math.random()<0.5?-1:1));
+    set.add(d); guard++;
+  }
+  let k=1;
+  while(set.size<4){ set.add(correct+k); set.add(correct-k); k++; }
+  let arr = [...set].filter(v=>v!==correct);
+  shuffle(arr);
+  arr = shuffle([correct, ...arr.slice(0,3)]);
+  return { q, choices: arr.map(v=>`$${v}$`), answer: arr.indexOf(correct), solution };
+}
+/* 문자열(분수·루트 등) 4지선다 생성 */
+function mkStr(correct, pool, q, solution){
+  const ds = shuffle(pool.filter(x=>x!==correct)).slice(0,3);
+  const arr = shuffle([correct, ...ds]);
+  return { q, choices: arr.map(s=>`$${s}$`), answer: arr.indexOf(correct), solution };
+}
+
+/* =========================================================================
+   문제 자동 생성 엔진 (학년·단원별). 모든 정답은 생성 시점에 계산·검증됨.
+   각 함수는 {q, choices[], answer(index), solution} 반환.
+   ========================================================================= */
+const GEN = {
+  /* 중1 */
+  m1_divisors(lv=1){ const a=ri(1,1+Math.min(lv,3)), b=ri(1,1+Math.min(lv-1,2)), c=ri(0,1);
+    const n=2**a*3**b*5**c, cnt=(a+1)*(b+1)*(c+1);
+    return mkNum(cnt, `$${n}$ 의 약수의 개수는?`,
+      `$${n}=2^{${a}}\\times3^{${b}}${c?`\\times5^{${c}}`:''}$ 이므로 약수의 개수 $=(${a}+1)(${b}+1)${c?`(${c}+1)`:''}=${cnt}$`); },
+  m1_intops(lv=1){ const m=lvSpan(lv,9); const a=ri(-m,m), b=ri(-m,m), c=ri(-m,m); const v=a+b-c;
+    return mkNum(v, `$${sgn(a)}+${sgn(b)}-${sgn(c)}$ 의 값은?`, `$${sgn(a)}+${sgn(b)}-${sgn(c)} = ${v}$`); },
+  m1_linexpr(lv=1){ const a=riL(lv,2,5), b=riL(lv,2,5), d=riL(lv,2,5), e=riL(lv,2,5);
+    const coef=a*b+d*e, k1=nzL(lv,4), k2=nzL(lv,4);
+    return mkNum(coef, `$${a}(${coLead(b,'x')}${constT(k1)}) + ${d}(${coLead(e,'x')}${constT(k2)})$ 를 정리했을 때 $x$의 계수는?`,
+      `$x$의 계수 $=${a}\\times${b}+${d}\\times${e}=${coef}$`); },
+  m1_lineq(lv=1){ const a=riL(lv,2,6), x=syL(lv,6), b=nzL(lv,9); const c=a*x+b;
+    return mkNum(x, `방정식 $${a}x ${b<0?`- ${-b}`:`+ ${b}`} = ${c}$ 의 해 $x$는?`,
+      `$${a}x = ${c} ${b<0?`+ ${-b}`:`- ${b}`} = ${c-b}$, 따라서 $x=${x}$`); },
+  m1_quadrant(lv=1){ const x=pick([-1,1])*ri(1,9), y=pick([-1,1])*ri(1,9);
+    const q=x>0?(y>0?1:4):(y>0?2:3);
+    return mkStr(`${q}`,['1','2','3','4'],`점 $(${x},\\ ${y})$ 는 제 몇 사분면 위의 점인가?`,
+      `$x${x>0?'>':'<'}0,\\ y${y>0?'>':'<'}0$ 이므로 제 $${q}$ 사분면`); },
+  m1_mean(lv=1){ const m=riL(lv,4,9), n=5, arr=[]; let s=0;
+    for(let i=0;i<n-1;i++){const v=ri(m-3,m+3);arr.push(v);s+=v;} arr.push(m*n-s); shuffle(arr);
+    return mkNum(m, `다음 자료의 평균은? $\\quad ${arr.join(',\\ ')}$`, `합 $=${m*n}$, 평균 $=\\dfrac{${m*n}}{${n}}=${m}$`); },
+
+  /* 중2 */
+  m2_recur(lv=1){ const d=ri(1,8), g=gcd(d,9), den=9/g, red=g>1?`=\\dfrac{${d/g}}{${den}}`:'';
+    return mkNum(den, `순환소수 $0.\\overline{${d}}$ 를 기약분수로 나타냈을 때 분모는?`,
+      `$0.\\overline{${d}}=\\dfrac{${d}}{9}${red}$, 분모는 $${den}$`); },
+  m2_monomial(lv=1){ const a=ri(2,5), b=ri(2,5), m=riL(lv,2,4), n=riL(lv,2,4); const co=a*b, ex=m+n;
+    return mkNum(ex, `$${a}x^{${m}} \\times ${b}x^{${n}}$ 를 계산하면 $${co}x^{?}$ 이다. $?$(지수)는?`,
+      `$x^{${m}}\\times x^{${n}}=x^{${m}+${n}}=x^{${ex}}$`); },
+  m2_ineq(lv=1){ const a=riL(lv,2,6), x=syL(lv,5), b=nzL(lv,8); const c=a*x+b;
+    return mkNum(x, `부등식 $${a}x ${b<0?`- ${-b}`:`+ ${b}`} \\geq ${c}$ 의 경계가 되는 $x$값은?`,
+      `$${a}x \\geq ${c-b}$, $x \\geq ${x}$ → 경계값 $${x}$`); },
+  m2_simul(lv=1){ const x=syL(lv,5), y=syL(lv,5), a1=riL(lv,1,4), b1=riL(lv,1,4), a2=riL(lv,1,4), b2=riL(lv,1,4);
+    if(a1*b2-a2*b1===0) return GEN.m2_simul(lv);
+    const c1=a1*x+b1*y, c2=a2*x+b2*y, eq=(a,b,c)=>`${coLead(a,'x')}${midT(b,'y')}=${c}`;
+    return mkNum(x, `연립방정식 $\\begin{cases}${eq(a1,b1,c1)}\\\\ ${eq(a2,b2,c2)}\\end{cases}$ 에서 $x$의 값은?`,
+      `두 식을 연립하면 $x=${x},\\ y=${y}$`); },
+  m2_linfunc(lv=1){ const a=nzL(lv,4), b=nzL(lv,6), p=syL(lv,4); const y=a*p+b;
+    return mkNum(y, `일차함수 $y=${coLead(a,'x')}${constT(b)}$ 에서 $x=${p}$ 일 때 $y$의 값은?`,
+      `$y=${a}\\times(${p})${b<0?`-${-b}`:`+${b}`}=${y}$`); },
+  m2_prob(lv=1){ const cases=[['짝수의 눈','\\frac{1}{2}'],['홀수의 눈','\\frac{1}{2}'],['3 이상의 눈','\\frac{2}{3}'],['5 이상의 눈','\\frac{1}{3}'],['소수의 눈(2,3,5)','\\frac{1}{2}'],['6의 약수의 눈','\\frac{2}{3}'],['4의 눈','\\frac{1}{6}'],['2 이하의 눈','\\frac{1}{3}']];
+    const [desc,ans]=pick(cases), pool=['\\frac{1}{6}','\\frac{1}{3}','\\frac{1}{2}','\\frac{2}{3}','\\frac{5}{6}','\\frac{1}{4}'];
+    return mkStr(ans, pool, `주사위 한 개를 던질 때, ${desc}이 나올 확률은?`, `(해당 경우의 수)$/6$ 을 약분하면 $${ans}$`); },
+
+  /* 중3 */
+  m3_sqrt(lv=1){ const k=riL(lv,2,6), m=pick([2,3,5,6,7,10]); const N=k*k*m;
+    return mkNum(k, `$\\sqrt{${N}} = a\\sqrt{${m}}$ 일 때, $a$의 값은?`,
+      `$\\sqrt{${N}}=\\sqrt{${k*k}\\times${m}}=${k}\\sqrt{${m}}$`); },
+  m3_factor(lv=1){ let a=riL(lv,1,6), b=riL(lv,1,6); if(a===b)b++;
+    const lo=Math.min(a,b), hi=Math.max(a,b), B=-(a+b), C=a*b;
+    return mkNum(lo, `$x^2 ${B<0?`- ${-B}`:`+ ${B}`}x + ${C}$ 를 $(x-a)(x-b)$ 로 인수분해할 때, 작은 수 $a$는? (단 $a<b$)`,
+      `$x^2${B<0?`-${-B}`:`+${B}`}x+${C}=(x-${lo})(x-${hi})$`); },
+  m3_quad(lv=1){ let r=nzL(lv,5), s=nzL(lv,5); if(r===s)s=s>0?s-1:s+1; if(r===s)s+=2;
+    const lo=Math.min(r,s), hi=Math.max(r,s), B=-(r+s), C=r*s;
+    return mkNum(hi, `이차방정식 $x^2${midT(B,'x')}${constT(C)} = 0$ 의 두 근 중 큰 값은?`,
+      `$${facT(lo)}${facT(hi)}=0$ 이므로 근은 $${lo},\\ ${hi}$`); },
+  m3_vertex(lv=1){ const b=2*nzL(lv,4), c=syL(lv,6); const vx=-b/2;
+    return mkNum(vx, `이차함수 $y=x^2${midT(b,'x')}${constT(c)}$ 의 꼭짓점의 $x$좌표는?`,
+      `꼭짓점 $x=-\\dfrac{b}{2a}=-\\dfrac{${b}}{2}=${vx}$`); },
+  m3_trig(lv=1){ const t=[['\\sin 30°','\\frac{1}{2}'],['\\sin 45°','\\frac{\\sqrt2}{2}'],['\\sin 60°','\\frac{\\sqrt3}{2}'],['\\cos 30°','\\frac{\\sqrt3}{2}'],['\\cos 45°','\\frac{\\sqrt2}{2}'],['\\cos 60°','\\frac{1}{2}'],['\\tan 30°','\\frac{\\sqrt3}{3}'],['\\tan 45°','1'],['\\tan 60°','\\sqrt3']];
+    const [e,a]=pick(t), pool=['\\frac{1}{2}','\\frac{\\sqrt2}{2}','\\frac{\\sqrt3}{2}','\\frac{\\sqrt3}{3}','1','\\sqrt3'];
+    return mkStr(a, pool, `$${e}$ 의 값은?`, `특수각의 삼각비: $${e}=${a}$`); },
+  m3_median(lv=1){ const n=5, hi=Math.round(20*(1+(lv-1)*0.7)), arr=[]; for(let i=0;i<n;i++)arr.push(ri(1,hi));
+    const sorted=[...arr].sort((p,q)=>p-q), med=sorted[2];
+    return mkNum(med, `다음 자료의 중앙값은? $\\quad ${arr.join(',\\ ')}$`, `작은 순 정렬: $${sorted.join(',\\ ')}$, 가운데 값 $${med}$`); },
+
+  /* 고1 */
+  h1_expand(lv=1){ const a=nzL(lv,6), b=nzL(lv,6);
+    return mkNum(a+b, `$${facT(-a)}${facT(-b)}$ 를 전개했을 때 $x$의 계수는?`, `$x$의 계수 $=(${a})+(${b})=${a+b}$`); },
+  h1_remainder(lv=1){ const p=nzL(lv,5), q=syL(lv,6), a=nz(-Math.min(3+(lv-1),5),Math.min(3+(lv-1),5)); const rem=a*a+p*a+q;
+    return mkNum(rem, `$f(x)=x^2${midT(p,'x')}${constT(q)}$ 를 $${facT(a)}$ 로 나눈 나머지는?`, `나머지정리: 나머지 $=f(${a})=${rem}$`); },
+  h1_complex(lv=1){ const n=ri(1,16+(lv-1)*8); const m=n%4, val=['1','i','-1','-i'][m];
+    return mkStr(val, ['1','i','-1','-i'], `$i^{${n}}$ 의 값은? (단 $i=\\sqrt{-1}$)`, `$i$는 4주기로 반복: $i^{${n}}=i^{${m}}=${val}$`); },
+  h1_disc(lv=1){ const a=ri(1,1+Math.min(lv+1,4)), b=nzL(lv,6), c=nzL(lv,5); const D=b*b-4*a*c;
+    return mkNum(D, `이차방정식 $${coLead(a,'x^2')}${midT(b,'x')}${constT(c)}=0$ 의 판별식 $D=b^2-4ac$ 의 값은?`,
+      `$D=(${b})^2-4\\times${a}\\times(${c})=${D}$`); },
+  h1_comb(lv=1){ if(Math.random()<0.5){ const n=ri(4,Math.min(8+(lv-1)*2,12)), r=ri(2,Math.min(2+lv,4)), v=comb(n,r);
+      return mkNum(v, `$_{${n}}\\mathrm{C}_{${r}}$ 의 값은?`, `$_{${n}}\\mathrm{C}_{${r}}=\\dfrac{${n}!}{${r}!(${n}-${r})!}=${v}$`);
+    } else { const n=ri(4,Math.min(7+(lv-1)*2,11)), r=ri(2,Math.min(2+lv,4)), v=perm(n,r);
+      return mkNum(v, `$_{${n}}\\mathrm{P}_{${r}}$ 의 값은?`, `$_{${n}}\\mathrm{P}_{${r}}=${v}$`); } },
+  h1_set(lv=1){ const A=riL(lv,6,12), B=riL(lv,6,12), I=ri(1,5); const U=A+B-I;
+    return mkNum(U, `$n(A)=${A},\\ n(B)=${B},\\ n(A\\cap B)=${I}$ 일 때 $n(A\\cup B)$ 는?`, `$n(A\\cup B)=${A}+${B}-${I}=${U}$`); },
+  h1_compose(lv=1){ const a=riL(lv,1,3), b=nzL(lv,4), c=riL(lv,1,3), d=nzL(lv,4), k=syL(lv,3); const inner=c*k+d, v=a*inner+b;
+    return mkNum(v, `$f(x)=${coLead(a,'x')}${constT(b)},\\ g(x)=${coLead(c,'x')}${constT(d)}$ 일 때 $(f\\circ g)(${k})$ 는?`,
+      `$g(${k})=${inner}$, $f(${inner})=${v}$`); },
+
+  /* 고2 */
+  h2_log(lv=1){ const base=pick([2,3,5]), k=ri(2,Math.min(4+(lv-1),6)), N=base**k;
+    return mkNum(k, `$\\log_{${base}} ${N}$ 의 값은?`, `$${N}=${base}^{${k}}$ 이므로 $\\log_{${base}}${N}=${k}$`); },
+  h2_exp(lv=1){ const base=pick([2,3,5]), x=ri(2,Math.min(4+(lv-1),6)), N=base**x;
+    return mkNum(x, `방정식 $${base}^x = ${N}$ 의 해 $x$는?`, `$${N}=${base}^{${x}}$ 이므로 $x=${x}$`); },
+  h2_trig(lv=1){ const t=[['\\sin 0°','0'],['\\sin 30°','\\frac{1}{2}'],['\\sin 90°','1'],['\\sin 120°','\\frac{\\sqrt3}{2}'],['\\sin 150°','\\frac{1}{2}'],['\\cos 0°','1'],['\\cos 60°','\\frac{1}{2}'],['\\cos 90°','0'],['\\cos 120°','-\\frac{1}{2}'],['\\cos 150°','-\\frac{\\sqrt3}{2}'],['\\tan 45°','1'],['\\tan 0°','0']];
+    const [e,a]=pick(t), pool=['0','\\frac{1}{2}','\\frac{\\sqrt3}{2}','1','-\\frac{1}{2}','-\\frac{\\sqrt3}{2}'];
+    return mkStr(a, pool, `$${e}$ 의 값은?`, `단위원에서 $${e}=${a}$`); },
+  h2_seq(lv=1){ if(Math.random()<0.5){ const a1=syL(lv,8), d=nzL(lv,5), n=ri(4,Math.min(9+(lv-1)*2,15)); const an=a1+(n-1)*d;
+      return mkNum(an, `첫째항 $${a1}$, 공차 $${d}$ 인 등차수열의 제 $${n}$ 항은?`, `$a_n=a_1+(n-1)d=${a1}+(${n}-1)\\times${d}=${an}$`);
+    } else { const a1=ri(1,4), r=pick([2,3]), n=ri(3,Math.min(5+(lv-1),6)); const an=a1*r**(n-1);
+      return mkNum(an, `첫째항 $${a1}$, 공비 $${r}$ 인 등비수열의 제 $${n}$ 항은?`, `$a_n=a_1 r^{n-1}=${a1}\\times${r}^{${n-1}}=${an}$`); } },
+  h2_limit(lv=1){ const a=riL(lv,1,3), b=nzL(lv,5), c=nzL(lv,6), p=syL(lv,3); const v=a*p*p+b*p+c;
+    return mkNum(v, `$\\displaystyle\\lim_{x\\to ${p}} (${coLead(a,'x^2')}${midT(b,'x')}${constT(c)})$ 의 값은?`,
+      `연속함수이므로 대입: $${a}(${p})^2+${b}(${p})+${c}=${v}$`); },
+  h2_diff(lv=1){ const a=riL(lv,1,4), b=nzL(lv,5), c=nzL(lv,6), p=syL(lv,3); const fp=2*a*p+b;
+    return mkNum(fp, `$f(x)=${coLead(a,'x^2')}${midT(b,'x')}${constT(c)}$ 일 때 $f'(${p})$ 의 값은?`,
+      `$f'(x)=${coLead(2*a,'x')}${constT(b)}$, $f'(${p})=${fp}$`); },
+
+  /* 고3 */
+  h3_seqlim(lv=1){ const m=riL(lv,2,6), r=riL(lv,2,5), p=m*r, q=syL(lv,5), s=syL(lv,5);
+    return mkNum(m, `$\\displaystyle\\lim_{n\\to\\infty}\\frac{${p}n${constT(q)}}{${r}n${constT(s)}}$ 의 값은?`,
+      `최고차항 계수의 비: $\\dfrac{${p}}{${r}}=${m}$`); },
+  h3_diff3(lv=1){ const a=riL(lv,1,3), b=nzL(lv,4), p=syL(lv,2); const fp=3*a*p*p+b;
+    return mkNum(fp, `$f(x)=${coLead(a,'x^3')}${midT(b,'x')}$ 일 때 $f'(${p})$ 의 값은?`,
+      `$f'(x)=${coLead(3*a,'x^2')}${constT(b)}$, $f'(${p})=${fp}$`); },
+  h3_integral(lv=1){ const a=riL(lv,2,4), b=riL(lv,2,5), v=a*b*b;
+    return mkNum(v, `$\\displaystyle\\int_{0}^{${b}} ${2*a}x\\,dx$ 의 값은?`, `$\\int_0^{${b}} ${2*a}x\\,dx=[${a}x^2]_0^{${b}}=${a}\\times${b}^2=${v}$`); },
+  h3_dot(lv=1){ const a1=syL(lv,4), a2=syL(lv,4), b1=syL(lv,4), b2=syL(lv,4); const v=a1*b1+a2*b2;
+    return mkNum(v, `두 벡터 $\\vec{a}=(${a1},${a2}),\\ \\vec{b}=(${b1},${b2})$ 의 내적 $\\vec{a}\\cdot\\vec{b}$ 는?`,
+      `$\\vec a\\cdot\\vec b=${a1}\\times${b1}+${a2}\\times${b2}=${v}$`); },
+  h3_parabola(lv=1){ const p=riL(lv,1,5);
+    return mkNum(p, `포물선 $y^2=${4*p}x$ 의 초점의 $x$좌표는?`, `$y^2=4px$ 에서 $4p=${4*p}$, 초점 $(${p},0)$`); },
+};
+
+/* 학년 -> 단원 메뉴 정의 (id는 GEN의 키와 일치) */
+const CURRICULUM = {
+  '중1':[['m1_divisors','소인수분해'],['m1_intops','정수 사칙연산'],['m1_linexpr','일차식 계산'],['m1_lineq','일차방정식'],['m1_quadrant','좌표평면'],['m1_mean','평균(통계)']],
+  '중2':[['m2_recur','순환소수'],['m2_monomial','단항식 계산'],['m2_ineq','일차부등식'],['m2_simul','연립방정식'],['m2_linfunc','일차함수'],['m2_prob','확률']],
+  '중3':[['m3_sqrt','제곱근'],['m3_factor','인수분해'],['m3_quad','이차방정식'],['m3_vertex','이차함수'],['m3_trig','삼각비'],['m3_median','대푯값']],
+  '고1':[['h1_expand','다항식 전개'],['h1_remainder','나머지정리'],['h1_complex','복소수'],['h1_disc','판별식'],['h1_comb','순열·조합'],['h1_set','집합'],['h1_compose','합성함수']],
+  '고2':[['h2_log','로그'],['h2_exp','지수방정식'],['h2_trig','삼각함수'],['h2_seq','수열'],['h2_limit','함수의 극한'],['h2_diff','미분계수']],
+  '고3':[['h3_seqlim','수열의 극한'],['h3_diff3','미분법'],['h3_integral','적분법'],['h3_dot','벡터 내적'],['h3_parabola','이차곡선']],
+};
+const TOPIC_NAME = {};
+Object.values(CURRICULUM).flat().forEach(([id,name])=>TOPIC_NAME[id]=name);
+
+/* 안전하게 문제 생성: 오류 발생 시 안전한 대체 문제로 폴백 */
+function makeProblem(topicIds, lv=1){
+  for(let tries=0; tries<6; tries++){
+    const id = pick(topicIds);
+    try{
+      const p = GEN[id](lv);
+      // 검증: 보기 4개, 정답 인덱스 유효, 보기 중복 없음
+      if(p && p.choices.length===4 && p.answer>=0 && p.answer<4
+         && new Set(p.choices).size===4){
+        p.topicId = id; p.topicName = TOPIC_NAME[id]||'수학';
+        return p;
+      }
+    }catch(e){ /* 다음 시도 */ }
+  }
+  // 최종 폴백 (절대 실패하지 않음)
+  const a=ri(2,9), b=ri(2,9);
+  const p = mkNum(a+b, `$${a}+${b}$ 의 값은?`, `$${a}+${b}=${a+b}$`);
+  p.topicId='basic'; p.topicName='기초 연산';
+  return p;
+}
+
+/* =========================================================================
+   게임 본체
+   ========================================================================= */
+const canvas = $('#game'), ctx = canvas.getContext('2d');
+const COLS = 9;            // 가로 칸 수
+const BOTTOM = 3;          // 닭이 화면에서 아래로부터 떨어진 칸
+let TILE = 48, VIS_ROWS = 13, W=0, H=0, DPR=1;
+
+const DIFF = {
+  easy:  { time:30, speed:1.6, heartPenalty:false, label:'쉬움' },
+  normal:{ time:20, speed:2.4, heartPenalty:true,  label:'보통' },
+  hard:  { time:12, speed:3.4, heartPenalty:true,  advance:true, label:'어려움' },
+};
+
+/* ── 진행 기반 난이도 설정 ──────────────────────────────────
+   닭이 도로를 건너 전진할수록 (1) 일정 칸마다 수학 문제가 출제되고
+   (2) 문제 난이도(lv)·(3) 자동차 속도·(4) 획득 점수가 함께 올라간다. */
+const CP_EVERY = 5;                                              // 5칸 전진마다 수학 게이트(문제) 출제
+const qLevelFor = row => Math.min(4, 1 + Math.floor(row/15));    // 문제 난이도 lv: 1→2→3→4
+const speedMul  = row => 1 + Math.min(row,60)*0.012;            // 진행할수록 자동차 가속
+
+let state = null;      // 현재 게임 상태
+let running = false;
+let lastT = 0;
+let best = 0;          // 세션 최고 점수
+let records = {};      // 학습 기록: { topicId: {att, cor, time} }
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  const stage = $('#stage');
+  W = stage.clientWidth; H = stage.clientHeight;
+  TILE = W / COLS;
+  VIS_ROWS = Math.ceil(H / TILE) + 2;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+
+/* --- 맵(줄) 생성: 필요할 때 lazy 하게 만든다 --- */
+function ensureRow(state, r){
+  if(state.rows[r]) return state.rows[r];
+  let type;
+  // 수학 게이트(체크포인트)는 반드시 안전한 잔디 줄에 배치 → 문제 푸는 동안 위험 없음
+  const isCP = r>0 && r % CP_EVERY === 0;
+  if(r<=2 || isCP) type='grass';
+  else{
+    // 직전 두 줄과 위험이 3연속 되지 않도록 조절
+    const prev = state.rows[r-1]?.type, prev2 = state.rows[r-2]?.type;
+    const roll = Math.random();
+    if(prev==='water' && prev2==='water') type = roll<0.7?'grass':'road';
+    else if(prev==='road' && prev2==='road') type = roll<0.6?'grass':(roll<0.8?'water':'road');
+    else type = roll<0.42?'grass' : roll<0.78?'road' : 'water';
+  }
+  const row = { type, y:r };
+  // 진행(maxRow)할수록 자동차/통나무 가속
+  const spd = state.diff.speed * (0.7 + Math.random()*0.6) * speedMul(state.maxRow||0);
+
+  if(type==='road'){
+    row.dir = Math.random()<0.5?-1:1;
+    row.speed = spd;
+    row.cars = [];
+    let x = ri(0,3);
+    const gap = Math.max(2, ri(3,4) - Math.floor((state.maxRow||0)/25)); // 멀리 갈수록 교통 밀집
+    while(x < COLS+2){ row.cars.push({x, color:pick(['#ef5350','#42a5f5','#ffca28','#ab47bc','#26c6da'])}); x += gap; }
+  } else if(type==='water'){
+    row.dir = Math.random()<0.5?-1:1;
+    row.speed = spd*0.8;
+    row.logs = [];
+    let x = ri(0,2);
+    while(x < COLS+3){ const len=ri(2,3); row.logs.push({x, len}); x += len + ri(2,3); }
+  } else { // grass: 장애물(나무) — 단, 체크포인트 줄은 비워 둠
+    row.trees = new Set();
+    if(r>2 && !isCP){ const n=ri(0,2); for(let i=0;i<n;i++) row.trees.add(ri(0,COLS-1)); }
+    // 시작 위치(col 4 부근)는 비워둠
+    row.trees.delete(state ? state.chick?.col ?? 4 : 4);
+    if(isCP){ row.checkpoint=true; row.cleared=false; row.lv=qLevelFor(r); }
+  }
+  state.rows[r] = row;
+  return row;
+}
+
+function newGame(grade, topicIds, diffKey){
+  state = {
+    grade, topicIds: topicIds.slice(), diff: DIFF[diffKey], diffKey,
+    rows: {}, score:0, maxRow:0, hearts:3, bonus:0, lvNow:1,
+    chick:{ row:0, col:Math.floor(COLS/2), x:Math.floor(COLS/2), vrow:0, dieAnim:0, hop:0 },
+    solved:0, correct:0, dead:false, busy:false,
+  };
+  for(let r=0;r<=BOTTOM+VIS_ROWS+2;r++) ensureRow(state, r);
+  $('#scoreV').textContent = '0';
+  $('#bestV').textContent = best;
+  updateHearts();
+}
+
+function updateHearts(){
+  const h = '♥'.repeat(state.hearts) + '♡'.repeat(3-state.hearts);
+  $('#hearts').textContent = h;
+  $('#qHearts').textContent = h;
+}
+
+/* --- 이동 처리 --- */
+function tryMove(dir){
+  if(!state || state.dead || state.busy || !running) return;
+  const ch = state.chick;
+  const cc = Math.round(ch.x);                 // 현재 논리 칸
+  if(dir==='up'){
+    const target = ensureRow(state, ch.row+1);
+    // 나무가 막고 있으면 이동 불가
+    if(target.type==='grass' && target.trees && target.trees.has(cc)) return;
+    advanceUp();   // 자유롭게 전진 — 수학 게이트(체크포인트)에 닿으면 advanceUp 안에서 문제 출제
+  } else if(dir==='down'){
+    if(ch.row<=0) return;
+    const t = ensureRow(state, ch.row-1);
+    if(t.type==='grass' && t.trees && t.trees.has(cc)) return;
+    ch.row--; ch.col=cc; ch.hop=1;
+    if(t.type==='water') ch.x=cc;              // 물 위에선 이징 없이 즉시 반영
+  } else if(dir==='left'){
+    if(cc<=0) return;
+    const t=state.rows[ch.row];
+    if(t.type==='grass' && t.trees && t.trees.has(cc-1)) return;
+    ch.col=Math.max(0,cc-1); ch.hop=1;
+    if(t && t.type==='water') ch.x=ch.col;
+  } else if(dir==='right'){
+    if(cc>=COLS-1) return;
+    const t=state.rows[ch.row];
+    if(t.type==='grass' && t.trees && t.trees.has(cc+1)) return;
+    ch.col=Math.min(COLS-1,cc+1); ch.hop=1;
+    if(t && t.type==='water') ch.x=ch.col;
+  }
+}
+
+function advanceUp(){
+  const ch = state.chick;
+  ch.row++; ch.col=Math.round(ch.x); ch.hop=1;   // x는 즉시 스냅하지 않고 이징으로 부드럽게
+  // 새 칸을 전진하면 1점, 진행 거리(maxRow) 갱신
+  if(ch.row>state.maxRow){ state.maxRow=ch.row; state.score++; $('#scoreV').textContent = state.score; }
+  for(let r=ch.row;r<=ch.row+VIS_ROWS;r++) ensureRow(state,r);
+  // 수학 게이트에 처음 도달하면 문제 출제
+  const here = state.rows[ch.row];
+  if(here && here.checkpoint && !here.cleared){
+    openQuiz(here);
+  }
+}
+
+/* --- 물리 업데이트 & 충돌 --- */
+function update(dt){
+  if(!state || state.dead) return;
+  const ch = state.chick;
+  if(ch.hop>0) ch.hop=Math.max(0, ch.hop-dt*8);
+
+  // 부드러운 연속 이동(이징): 화면 위치를 목표 칸으로 매 프레임 점진적으로 보간
+  const k = 1 - Math.exp(-dt*18);
+  ch.vrow += (ch.row - ch.vrow)*k;                       // 세로 카메라(줄) 스크롤
+  if(Math.abs(ch.row - ch.vrow) < 0.001) ch.vrow = ch.row;
+  const curType = state.rows[ch.row]?.type;
+  if(curType!=='water'){                                 // 물 위에선 통나무 흐름이 x를 제어하므로 제외
+    ch.x += (ch.col - ch.x)*k;
+    if(Math.abs(ch.col - ch.x) < 0.001) ch.x = ch.col;
+  }
+
+  // 자동차/통나무 이동 (모달 중에는 busy=true 라 정지)
+  const move = state.busy ? 0 : dt;
+  for(const key in state.rows){
+    const row = state.rows[key];
+    if(row.type==='road'){
+      for(const c of row.cars){
+        c.x += row.dir*row.speed*move;
+        if(row.dir>0 && c.x>COLS+1.5) c.x=-1.5;
+        if(row.dir<0 && c.x<-1.5) c.x=COLS+1.5;
+      }
+    } else if(row.type==='water'){
+      for(const l of row.logs){
+        l.x += row.dir*row.speed*move;
+        if(row.dir>0 && l.x>COLS+1) l.x=-l.len;
+        if(row.dir<0 && l.x+l.len<-1) l.x=COLS+1;
+      }
+    }
+  }
+
+  const cur = ensureRow(state, ch.row);
+  // 물 위: 통나무를 타고 흐른다
+  if(cur.type==='water' && !state.busy){
+    const log = cur.logs.find(l => ch.x+0.5 >= l.x && ch.x+0.5 <= l.x+l.len);
+    if(log){ ch.x += cur.dir*cur.speed*move; ch.col=Math.round(ch.x);
+      if(ch.x<-0.2 || ch.x>COLS-0.8) return die(); }
+    else return die(); // 물에 빠짐
+  }
+  // 도로: 자동차와 충돌
+  if(cur.type==='road'){
+    for(const c of cur.cars){ if(Math.abs((ch.x) - c.x) < 0.85) return die(); }
+  }
+  // 너무 뒤처지면 게임 오버
+  if(state.maxRow - ch.row > 5) return die();
+}
+
+function die(){
+  if(state.dead) return;
+  state.dead = true; state.chick.dieAnim = 1;
+  setTimeout(gameOver, 650);
+}
+
+/* =========================================================================
+   렌더링 (탑다운 + 약간의 입체감)
+   ========================================================================= */
+function rounded(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function draw(){
+  if(!state){ return; }
+  const ch = state.chick;
+  ctx.clearRect(0,0,W,H);
+  const baseRow = ch.vrow; // 닭 기준(연속 카메라) — 부드러운 스크롤
+  const chickScreenY = H - (BOTTOM+1)*TILE;
+  const rowY = r => chickScreenY - (r - baseRow)*TILE;
+
+  const topRow = Math.ceil(baseRow + (VIS_ROWS - BOTTOM));
+  const botRow = Math.floor(baseRow - BOTTOM - 1);
+
+  // 줄 배경
+  for(let r=topRow; r>=botRow; r--){
+    const row = ensureRow(state, Math.max(0,r));
+    const y = rowY(r);
+    if(row.type==='grass'){
+      ctx.fillStyle = (r%2===0)? 'var(--grass)':'#83bb4e';
+      ctx.fillStyle = (r%2===0)? '#7cb342':'#84bc4d';
+      ctx.fillRect(0,y,W,TILE);
+      // 수학 게이트(체크포인트) 줄: 띠 + 안내 문구
+      if(row.checkpoint){
+        ctx.fillStyle = row.cleared ? 'rgba(255,255,255,.18)' : 'rgba(255,194,51,.40)';
+        ctx.fillRect(0, y, W, TILE);
+        ctx.strokeStyle = row.cleared ? 'rgba(255,255,255,.45)' : 'rgba(224,168,0,.95)';
+        ctx.lineWidth = 3; ctx.setLineDash([10,8]);
+        ctx.beginPath(); ctx.moveTo(0,y+2); ctx.lineTo(W,y+2);
+        ctx.moveTo(0,y+TILE-2); ctx.lineTo(W,y+TILE-2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = row.cleared ? 'rgba(29,42,50,.45)' : '#1d2a32';
+        ctx.font = `bold ${Math.round(TILE*0.34)}px "Jua", system-ui, sans-serif`;
+        ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(row.cleared ? `✔ 통과 (Lv.${row.lv})` : `📐 수학 게이트  Lv.${row.lv}`, W/2, y+TILE/2);
+        ctx.textAlign='start'; ctx.textBaseline='alphabetic';
+      }
+    } else if(row.type==='road'){
+      ctx.fillStyle='#3a4750'; ctx.fillRect(0,y,W,TILE);
+      ctx.strokeStyle='rgba(244,211,94,.85)'; ctx.lineWidth=2; ctx.setLineDash([14,12]);
+      ctx.beginPath(); ctx.moveTo(0,y+TILE/2); ctx.lineTo(W,y+TILE/2); ctx.stroke(); ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle='#35b3ef'; ctx.fillRect(0,y,W,TILE);
+      ctx.fillStyle='rgba(255,255,255,.12)';
+      for(let i=0;i<COLS;i+=2) ctx.fillRect(i*TILE,y+TILE*0.7,TILE,3);
+    }
+  }
+
+  // 통나무 (배경 위, 닭 아래)
+  for(let r=topRow; r>=botRow; r--){
+    const row = state.rows[r]; if(!row||row.type!=='water') continue;
+    const y=rowY(r);
+    for(const l of row.logs){
+      const x=l.x*TILE;
+      ctx.fillStyle='#6d4a2b'; rounded(x, y+TILE*0.18, l.len*TILE, TILE*0.64, 10); ctx.fill();
+      ctx.fillStyle='#9c6b3f'; rounded(x, y+TILE*0.14, l.len*TILE, TILE*0.56, 10); ctx.fill();
+    }
+  }
+
+  // 나무(장애물) & 자동차
+  for(let r=topRow; r>=botRow; r--){
+    const row = state.rows[r]; if(!row) continue;
+    const y=rowY(r);
+    if(row.type==='grass' && row.trees){
+      row.trees.forEach(c=>{
+        const x=c*TILE;
+        ctx.fillStyle='#5b3d23'; ctx.fillRect(x+TILE*0.42, y+TILE*0.45, TILE*0.16, TILE*0.4);
+        ctx.fillStyle='#2e7d32'; rounded(x+TILE*0.16, y+TILE*0.06, TILE*0.68, TILE*0.62, 12); ctx.fill();
+        ctx.fillStyle='#43a047'; rounded(x+TILE*0.22, y+TILE*0.02, TILE*0.56, TILE*0.5, 12); ctx.fill();
+      });
+    }
+    if(row.type==='road'){
+      for(const c of row.cars){
+        const x=c.x*TILE;
+        ctx.fillStyle='rgba(0,0,0,.18)'; rounded(x+4, y+TILE*0.62, TILE*0.9, TILE*0.2, 8); ctx.fill();
+        ctx.fillStyle=c.color; rounded(x+TILE*0.06, y+TILE*0.22, TILE*0.88, TILE*0.5, 9); ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.75)'; rounded(x+TILE*0.24, y+TILE*0.28, TILE*0.5, TILE*0.2, 5); ctx.fill();
+      }
+    }
+  }
+
+  // 닭
+  drawChick(ch.x*TILE, chickScreenY - ch.hop*TILE*0.35, ch.dieAnim);
+}
+
+function drawChick(x,y,die){
+  const t=TILE;
+  ctx.save();
+  if(die>0){ ctx.globalAlpha=Math.max(0,1-die*0.1); }
+  // 그림자
+  ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath();
+  ctx.ellipse(x+t*0.5, y+t*0.82, t*0.32, t*0.12, 0,0,Math.PI*2); ctx.fill();
+  // 몸통
+  ctx.fillStyle='#fff7df'; rounded(x+t*0.22, y+t*0.30, t*0.56, t*0.5, 12); ctx.fill();
+  // 머리
+  ctx.fillStyle='#fffdf6'; ctx.beginPath(); ctx.arc(x+t*0.5, y+t*0.34, t*0.22, 0,Math.PI*2); ctx.fill();
+  // 볏
+  ctx.fillStyle='#e53935'; ctx.beginPath(); ctx.arc(x+t*0.5, y+t*0.16, t*0.07,0,Math.PI*2); ctx.fill();
+  // 눈
+  ctx.fillStyle='#1d2a32'; ctx.beginPath(); ctx.arc(x+t*0.44, y+t*0.31, t*0.03,0,Math.PI*2);
+  ctx.arc(x+t*0.56, y+t*0.31, t*0.03,0,Math.PI*2); ctx.fill();
+  // 부리
+  ctx.fillStyle='#ffb300'; ctx.beginPath();
+  ctx.moveTo(x+t*0.5,y+t*0.36); ctx.lineTo(x+t*0.62,y+t*0.40); ctx.lineTo(x+t*0.5,y+t*0.44); ctx.fill();
+  // 발
+  ctx.strokeStyle='#ff7043'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(x+t*0.4,y+t*0.8); ctx.lineTo(x+t*0.4,y+t*0.88);
+  ctx.moveTo(x+t*0.6,y+t*0.8); ctx.lineTo(x+t*0.6,y+t*0.88); ctx.stroke();
+  ctx.restore();
+}
+
+/* --- 메인 루프 --- */
+function loop(t){
+  if(!running) return;
+  const dt = Math.min(0.05, (t-lastT)/1000 || 0); lastT=t;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* =========================================================================
+   문제 모달 흐름
+   ========================================================================= */
+let quizTimer=null, quizDeadline=0, currentProblem=null, quizStart=0, answered=false;
+
+function renderMath(el){
+  try{
+    if(window.renderMathInElement){
+      renderMathInElement(el, { delimiters:[{left:'$',right:'$',display:false}], throwOnError:false });
+    }
+  }catch(e){}
+}
+
+function openQuiz(cp){
+  if(state.busy) return;
+  state.busy = true; answered=false;
+  const lv = cp ? cp.lv : 1;
+  state.lvNow = lv;
+  state.curCP = cp || null;
+  currentProblem = makeProblem(state.topicIds, lv);
+  const p = currentProblem;
+  const lvTxt = ['', '기초', '표준', '심화', '도전'][lv] || '';
+  $('#qTopic').innerHTML = `${state.grade} · ${p.topicName} <b style="color:#e0a800">· Lv.${lv} ${lvTxt}</b>`;
+  $('#qText').innerHTML = p.q;
+  $('#feedback').textContent=''; $('#solution').innerHTML='';
+  const box = $('#qChoices'); box.innerHTML='';
+  p.choices.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='choice'; b.innerHTML=`<span class="num">${i+1}</span><span>${c}</span>`;
+    b.onclick=()=>answer(i,b);
+    box.appendChild(b);
+  });
+  renderMath($('#qText')); renderMath(box);
+  $('#quizScreen').classList.remove('hidden');
+  // 타이머 — 난이도 lv가 오를수록 제한시간 단축(최소 6초)
+  const tLimit = Math.max(6, state.diff.time - (lv-1)*3);
+  state.curTime = tLimit;
+  quizStart = performance.now();
+  quizDeadline = quizStart + tLimit*1000;
+  $('#timerBar').style.width='100%';
+  clearInterval(quizTimer);
+  quizTimer = setInterval(()=>{
+    const left = quizDeadline - performance.now();
+    const pct = Math.max(0, left/(tLimit*1000))*100;
+    $('#timerBar').style.width = pct+'%';
+    $('#timerBar').style.background = pct<30 ? 'var(--no)' : 'var(--go)';
+    if(left<=0){ clearInterval(quizTimer); if(!answered) answer(-1,null); }
+  },100);
+}
+
+function answer(idx, btn){
+  if(answered) return; answered=true;
+  clearInterval(quizTimer);
+  const p = currentProblem;
+  const lv = state.lvNow || 1;
+  const correct = idx===p.answer;
+  const elapsed = (performance.now()-quizStart)/1000;
+  // 기록 저장
+  const rec = records[p.topicId] || (records[p.topicId]={att:0,cor:0,time:0,name:p.topicName});
+  rec.att++; rec.time+=elapsed; if(correct) rec.cor++;
+  state.solved++; if(correct) state.correct++;
+  // 이 게이트는 통과 처리(정답·오답 무관) → 다시 밟아도 재출제 안 됨
+  if(state.curCP) state.curCP.cleared = true;
+
+  // 보기 색칠
+  const btns = [...$('#qChoices').children];
+  btns.forEach((b,i)=>{ b.disabled=true;
+    if(i===p.answer) b.classList.add('correct');
+    if(i===idx && !correct) b.classList.add('wrong');
+  });
+
+  if(correct){
+    // 난이도(lv)가 높을수록 보너스 점수↑ + 시간 여유 보너스
+    const speedBonus = Math.round(Math.max(0, (state.curTime - elapsed)) * 0.3);
+    const gain = 5*lv + speedBonus;
+    state.bonus += gain; state.score += gain;
+    $('#scoreV').textContent = state.score;
+    $('#feedback').textContent = `정답! 🎉  +${gain}점 (Lv.${lv})`;
+    $('#feedback').style.color='var(--go)';
+    showToast(`정답! +${gain}점`);
+    setTimeout(()=>{ closeQuiz(); }, 620);
+  }else{
+    $('#feedback').textContent = idx===-1 ? '시간 초과! ⏰' : '오답 😢';
+    $('#feedback').style.color='var(--no)';
+    $('#solution').innerHTML = '풀이: '+p.solution; renderMath($('#solution'));
+    // 페널티
+    if(state.diff.heartPenalty){ state.hearts--; updateHearts(); }
+    if(state.diff.advance){ // 어려움: 자동차를 잠깐 진행시켜 상황 변화
+      const saved=state.busy; state.busy=false; update(0.9); state.busy=saved;
+    }
+    setTimeout(()=>{
+      closeQuiz();
+      if(state.hearts<=0) die();
+    }, 1700);
+  }
+}
+
+function closeQuiz(){
+  $('#quizScreen').classList.add('hidden');
+  state.busy=false;
+}
+
+/* =========================================================================
+   화면 전환 & 게임오버 & 대시보드
+   ========================================================================= */
+function gameOver(){
+  running=false;
+  best = Math.max(best, state.score);
+  $('#bestV').textContent = best;
+  $('#finalScore').textContent = state.score;
+  $('#finalBest').textContent = best;
+  $('#finalSolved').textContent = state.solved;
+  const rate = state.solved ? Math.round(state.correct/state.solved*100) : 0;
+  $('#finalRate').textContent = rate+'%';
+  $('#hud').classList.add('hidden'); $('#pad').classList.add('hidden');
+  $('#overScreen').classList.remove('hidden');
+}
+
+function startGame(){
+  $('#startScreen').classList.add('hidden');
+  $('#overScreen').classList.add('hidden');
+  resize();
+  newGame(selGrade, [...selTopics], selDiff);
+  $('#hud').classList.remove('hidden'); $('#pad').classList.remove('hidden');
+  running=true; lastT=performance.now();
+  requestAnimationFrame(loop);
+}
+
+function showToast(msg){
+  const el=$('#toast'); el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),1400);
+}
+
+function openDash(){
+  let total=0, cor=0, time=0;
+  Object.values(records).forEach(r=>{total+=r.att; cor+=r.cor; time+=r.time;});
+  $('#dTotal').textContent=total;
+  $('#dRate').textContent=(total?Math.round(cor/total*100):0)+'%';
+  $('#dTime').textContent=(total?(time/total).toFixed(1):0)+'s';
+  const box=$('#dByTopic');
+  const entries=Object.values(records).sort((a,b)=>(a.cor/a.att)-(b.cor/b.att));
+  if(!entries.length){ box.innerHTML='<div class="hint">아직 기록이 없어요. 게임을 플레이해 보세요!</div>'; }
+  else{
+    box.innerHTML = entries.map(r=>{
+      const pct=Math.round(r.cor/r.att*100);
+      const col = pct<50?'var(--no)':pct<75?'var(--sun)':'var(--go)';
+      return `<div class="dash-row"><div class="name">${r.name}</div>
+        <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
+        <div class="pct">${pct}% (${r.cor}/${r.att})</div></div>`;
+    }).join('');
+  }
+  $('#dashScreen').classList.remove('hidden');
+}
+
+/* =========================================================================
+   시작 화면 UI 구성 & 이벤트
+   ========================================================================= */
+let selGrade='중1', selTopics=new Set(), selDiff='normal';
+
+// 학년 버튼
+const gradeSeg=$('#gradeSeg');
+Object.keys(CURRICULUM).forEach((g,i)=>{
+  const b=document.createElement('button');
+  b.className='chip grade'; b.textContent=g; b.setAttribute('aria-pressed', i===0);
+  b.onclick=()=>{ selGrade=g; [...gradeSeg.children].forEach(c=>c.setAttribute('aria-pressed',c===b)); buildTopics(); };
+  gradeSeg.appendChild(b);
+});
+function buildTopics(){
+  const grid=$('#topicGrid'); grid.innerHTML=''; selTopics.clear();
+  CURRICULUM[selGrade].forEach(([id,name],i)=>{
+    const b=document.createElement('button');
+    b.className='chip'; b.textContent=name; b.dataset.id=id;
+    const on = i<3; // 기본 앞 3개 선택
+    b.setAttribute('aria-pressed', on); if(on) selTopics.add(id);
+    b.onclick=()=>{ const now=b.getAttribute('aria-pressed')!=='true';
+      b.setAttribute('aria-pressed',now); now?selTopics.add(id):selTopics.delete(id); };
+    grid.appendChild(b);
+  });
+}
+buildTopics();
+$('#selAll').onclick=()=>{
+  const grid=$('#topicGrid'); const allOn=[...grid.children].every(c=>c.getAttribute('aria-pressed')==='true');
+  [...grid.children].forEach(c=>{ c.setAttribute('aria-pressed',!allOn);
+    allOn?selTopics.delete(c.dataset.id):selTopics.add(c.dataset.id); });
+};
+// 난이도
+$('#diffSeg').addEventListener('click',e=>{
+  const b=e.target.closest('.diff'); if(!b)return;
+  selDiff=b.dataset.diff;
+  [...$('#diffSeg').children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+});
+
+$('#startBtn').onclick=()=>{
+  if(selTopics.size===0){ showToast('단원을 1개 이상 선택하세요!'); $('#startScreen').classList.remove('hidden'); return; }
+  startGame();
+};
+$('#retryBtn').onclick=startGame;
+$('#backBtn').onclick=()=>{ $('#overScreen').classList.add('hidden'); $('#startScreen').classList.remove('hidden'); };
+$('#openDash').onclick=openDash;
+$('#openDash2').onclick=openDash;
+$('#dashClose').onclick=()=>$('#dashScreen').classList.add('hidden');
+$('#dashReset').onclick=()=>{ records={}; openDash(); showToast('기록을 초기화했어요'); };
+
+// 방향 패드
+$('#pad').addEventListener('click',e=>{ const b=e.target.closest('.dbtn'); if(b) tryMove(b.dataset.dir); });
+// 키보드
+window.addEventListener('keydown',e=>{
+  const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+  if(!$('#quizScreen').classList.contains('hidden')){
+    if(['1','2','3','4'].includes(e.key)){ const i=+e.key-1; const btn=$('#qChoices').children[i]; if(btn&&!btn.disabled) answer(i,btn); }
+    return;
+  }
+  if(m[e.key]){ e.preventDefault(); tryMove(m[e.key]); }
+});
+// 스와이프
+let touchStart=null;
+canvas.addEventListener('touchstart',e=>{ touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY}; },{passive:true});
+canvas.addEventListener('touchend',e=>{
+  if(!touchStart)return; const t=e.changedTouches[0];
+  const dx=t.clientX-touchStart.x, dy=t.clientY-touchStart.y;
+  if(Math.abs(dx)<24 && Math.abs(dy)<24){ tryMove('up'); }
+  else if(Math.abs(dx)>Math.abs(dy)) tryMove(dx>0?'right':'left');
+  else tryMove(dy>0?'down':'up');
+  touchStart=null;
+},{passive:true});
+
+resize();
+</script>
